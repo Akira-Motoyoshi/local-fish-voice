@@ -35,6 +35,31 @@ def _model(kind: str):
         return _models[kind]
 
 
+def _decode_audio(data: bytes) -> tuple[np.ndarray, int]:
+    """Decode WAV/FLAC/MP3 etc. with libsndfile; fall back to FFmpeg (PyAV) for m4a/AAC/MP4."""
+    try:
+        return sf.read(io.BytesIO(data), dtype="float32")
+    except Exception:
+        pass
+    import av
+
+    with av.open(io.BytesIO(data)) as container:
+        stream = next((s for s in container.streams if s.type == "audio"), None)
+        if stream is None:
+            raise ValueError("no audio stream")
+        sample_rate = stream.rate or stream.codec_context.sample_rate
+        resampler = av.AudioResampler(format="flt", layout="mono", rate=sample_rate)
+        parts = []
+        for frame in container.decode(stream):
+            for out in resampler.resample(frame):
+                parts.append(out.to_ndarray().reshape(-1))
+        for out in resampler.resample(None):
+            parts.append(out.to_ndarray().reshape(-1))
+    if not parts:
+        raise ValueError("empty audio")
+    return np.concatenate(parts).astype("float32"), int(sample_rate)
+
+
 def _split_text(text: str, limit: int = 170) -> list[str]:
     """Keep each inference call short while accepting scripts of arbitrary length."""
     pieces = re.split(r"(?<=[。！？.!?\n])", text.strip())
@@ -66,9 +91,9 @@ def analyze(audio: UploadFile = File(...)):
     if len(data) > 25 * 1024 * 1024:
         raise HTTPException(413, "音声ファイルは25 MB以下にしてください。")
     try:
-        samples, sample_rate = sf.read(io.BytesIO(data), dtype="float32")
+        samples, sample_rate = _decode_audio(data)
     except Exception as exc:
-        raise HTTPException(400, "音声を読み込めません。WAV、MP3、FLACなどを試してください。") from exc
+        raise HTTPException(400, "音声を読み込めません。WAV、MP3、FLAC、M4Aなどを試してください。") from exc
     if samples.ndim == 2:
         samples = samples.mean(axis=1)
     duration = len(samples) / sample_rate

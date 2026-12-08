@@ -2,6 +2,8 @@
 
 Apple Silicon Mac で Fish Audio S2 Pro の声の複製と読み上げをローカル実行するアプリです。参照音声の文字起こしにはローカルの Qwen3-ASR を使用します。Fish Audio の API キーや従量課金は不要です。
 
+m4a（AAC）を含む WAV・MP3・FLAC などの参照音声をそのまま読み込めます（m4a は PyAV 経由でデコードします）。
+
 Python 3.14 の仮想環境とモデル重みをこの Mac にセットアップ済みです。別の Mac で使う場合は、Python 3.13 以上で仮想環境を作り、`pip install -r requirements.txt` を実行してからモデルを取得してください。
 
 ## 起動
