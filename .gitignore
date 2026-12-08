@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.env*
+*.pem
+*.key
+*credentials*
+*.pyc
+*.wav
+*.mp3
+*.flac
+*.aiff
